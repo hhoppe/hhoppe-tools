@@ -14,7 +14,7 @@ env NUMBA_CACHE_DIR=$(mktemp -d) python3 -m doctest -v __init__.py | perl -ne 'p
 from __future__ import annotations
 
 __docformat__ = 'google'
-__version__ = '1.6.10'
+__version__ = '1.6.11'
 __version_info__ = tuple(int(num) for num in __version__.split('.'))
 
 import ast
@@ -2901,10 +2901,10 @@ def _composite_over_background(image: _NDArray, background: _ArrayLike) -> _NDAr
   """Return an RGB image by compositing the RGBA `image` over the RGB `background`."""
   assert image.ndim == 3 and image.shape[2] == 4, image.shape
   assert image.dtype == np.uint8, image.dtype
-  background_image = np.broadcast_to(np.asarray(background), (*image.shape[:2], 3))
+  background_image = np.broadcast_to(np.asarray(background, np.float32), (*image.shape[:2], 3))
   if np.all(image[..., 3] == 255):
     return image[..., :3].copy()  # (The input may be read-only.)
-  alpha = image[..., 3:4] / 255
+  alpha = image[..., 3:4] / np.float32(255)
   premultiplied_alpha = False  # As observed.
   if premultiplied_alpha:
     image = (image[..., :3] + background_image * (1.0 - alpha) + 0.5).astype(np.uint8)
@@ -3047,7 +3047,8 @@ def _vector_slerp(a: _ArrayLike, b: _ArrayLike, t: float) -> _NDArray:
   """Spherically interpolate two unit vectors, as in https://en.wikipedia.org/wiki/Slerp ."""
   a, b = np.asarray(a), np.asarray(b)
   angle = max(math.acos(np.clip(np.dot(a, b), -1.0, 1.0)), 1e-10)
-  return (math.sin((1.0 - t) * angle) * a + math.sin(t * angle) * b) / math.sin(angle)
+  result: _NDArray = (math.sin((1.0 - t) * angle) * a + math.sin(t * angle) * b) / math.sin(angle)
+  return result
 
 
 def wobble_video(
